@@ -1,0 +1,36 @@
+# Checks the code only. No Azure login, no secrets, no live infrastructure,
+# so the check stays green even after destroy.sh has removed everything.
+name: validate
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bicep:
+    runs-on: ubuntu-24.04   # pinned: ubuntu-latest moves to Ubuntu 26 from Oct 2026
+    env:
+      # Dummy value: the params file reads it, but nothing is deployed.
+      BUDGET_EMAIL: ci@example.com
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Bicep
+        run: az bicep install
+
+      - name: Build templates
+        run: az bicep build --file main.bicep --stdout > /dev/null
+
+      - name: Build parameters
+        run: az bicep build-params --file params/dev.bicepparam --stdout > /dev/null
+
+      - name: Lint
+        run: az bicep lint --file main.bicep
+
+      - name: Check shell scripts
+        run: shellcheck -S warning setup_repo.sh scripts/*.sh
